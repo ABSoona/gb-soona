@@ -308,9 +308,6 @@ export function DemandesActionDialog({ currentRow, open, onOpenChange,refetch }:
 
     try {
       if (isEdit && currentRow?.id) {
-       if( values.status == 'EnCours' && values.categorieDemandeur == undefined  )
-        throw Error("Vous devez d'abord renseigner la categorie du demandeur");
-
         // 🔥 L'historisation doit figer la situation telle qu'elle était AVANT
         // cette mise à jour (currentRow, chargé avant l'édition), pas les
         // nouvelles valeurs qu'on est en train d'enregistrer - sinon

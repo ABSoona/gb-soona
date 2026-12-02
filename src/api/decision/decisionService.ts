@@ -3,6 +3,7 @@ import { useState } from 'react';
 import { ATTACH_AIDE_TO_DECISION, CREATE_DECISION, GET_COMITES, GET_DECISIONS_BY_COMITE, GET_DECISIONS_BY_DEMANDE, UPDATE_DECISION_MOTIVATION } from './graphql/queries';
 import { handleServerError } from '@/utils/handle-server-error';
 import { Comite, Decision } from '@/model/decision/Decision';
+import { categorieDemandeur } from '@/model/demande/Demande';
 import axiosInstance from '@/lib/axtios-instance';
 
 export const downloadDecisionPdf = async (decisionId: number): Promise<void> => {
@@ -36,6 +37,7 @@ export function useDecisionService(demandeId?: number) {
     type: 'Approbation' | 'Refus' | 'Ajournement';
     motivation?: string;
     acteurId?: string;
+    categorieDemandeur?: categorieDemandeur;
   }) => {
     try {
       setIsSubmitting(true);

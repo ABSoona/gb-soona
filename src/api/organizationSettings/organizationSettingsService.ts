@@ -7,6 +7,8 @@ export interface OrganizationSettings {
   email: string;
   telephone: string;
   exigerVisitesRealiseesComite: boolean;
+  seuilPauvreParJourParPersonne: number;
+  seuilNecessiteuxParJourParPersonne: number;
 }
 
 export async function getOrganizationSettings(): Promise<OrganizationSettings> {

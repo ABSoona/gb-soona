@@ -18,7 +18,7 @@ import { useAides } from '@/features/aides/context/aides-context'
 import { DocumentsManager } from '@/features/documents/documents-manager'
 import { useDocumentActions } from '@/features/documents/useDocumentActions'
 import { getUserId } from '@/lib/session'
-import { ActivityType, Demande, DemandeStatus, situationFamilleTypes, situationTypes } from '@/model/demande/Demande'
+import { ActivityType, categorieDemandeur, Demande, DemandeStatus, situationFamilleTypes, situationTypes } from '@/model/demande/Demande'
 import { Document } from '@/model/document/Document'
 import { TypeDocument } from '@/model/typeDocument/typeDocument'
 import { User } from '@/model/user/User'
@@ -176,11 +176,9 @@ export function DemandeView({ currentRow, showContact = true, showAides = true, 
     setDecisionSheetType("Refus");
   }
 
+  // La categorie du demandeur est choisie dans la fenetre d'approbation
+  // (proposee selon le reste a vivre), plus besoin de la renseigner avant.
   const handleAcceptDemande = () => {
-    if (currentRow.categorieDemandeur == undefined) {
-      toast({ title: 'Echec', description: "Vous devez d'abord renseigner la catégorie du demandeur", variant: 'destructive' });
-      return;
-    }
     setDecisionSheetType("Approbation");
   }
 
@@ -194,12 +192,13 @@ export function DemandeView({ currentRow, showContact = true, showAides = true, 
   // sheet d'ajout se ferme, donc pas fiable seul pour le 2e tour.
   const lastApprovalDecisionIdRef = useRef<number | null>(null);
 
-  const handleSubmitDecision = async ({ type, motivation }: { type: DecisionType; motivation: string }) => {
+  const handleSubmitDecision = async ({ type, motivation, categorieDemandeur }: { type: DecisionType; motivation: string; categorieDemandeur?: categorieDemandeur }) => {
     const decision = await createDecision({
       demandeId: currentRow.id,
       type,
       motivation,
       acteurId: userId!,
+      ...(categorieDemandeur ? { categorieDemandeur } : {}),
     });
 
     if (type === "Approbation") {
@@ -471,6 +470,7 @@ export function DemandeView({ currentRow, showContact = true, showAides = true, 
       )}
       <DecisionSheet
         type={decisionSheetType}
+        demande={currentRow}
         onOpenChange={(open) => !open && setDecisionSheetType(null)}
         onSubmit={handleSubmitDecision}
       />
