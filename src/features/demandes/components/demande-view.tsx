@@ -18,7 +18,7 @@ import { useAides } from '@/features/aides/context/aides-context'
 import { DocumentsManager } from '@/features/documents/documents-manager'
 import { useDocumentActions } from '@/features/documents/useDocumentActions'
 import { getUserId } from '@/lib/session'
-import { ActivityType, Demande, DemandeStatus, situationFamilleTypes, situationTypes } from '@/model/demande/Demande'
+import { ActivityType, categorieDemandeur, Demande, DemandeStatus, situationFamilleTypes, situationTypes } from '@/model/demande/Demande'
 import { Document } from '@/model/document/Document'
 import { TypeDocument } from '@/model/typeDocument/typeDocument'
 import { User } from '@/model/user/User'
@@ -47,6 +47,8 @@ import { TelegramSheet } from './TelegramSheet'
 import { telegramPublish } from '@/api/telegram/telegramService'
 import { buildTelegramMessage, telegramSuggestion } from './telegram-utils'
 import { toast } from '@/hooks/use-toast'
+import { estErreurVisiteRequise } from '@/api/demande/demandeErrors'
+import { useExceptionVisiteComite } from './exception-visite-comite-dialog'
 
 
 interface Props {
@@ -84,6 +86,7 @@ export function DemandeView({ currentRow, showContact = true, showAides = true, 
   const { createDecision } = useDecisionService();
 
   const { openConfirmDialog, ConfirmDialogComponent } = useConfirmDialog()
+  const { demanderException, ExceptionVisiteDialog } = useExceptionVisiteComite()
   const pendingStatusUpdate = useRef(false);
   const nextStatusRef = useRef<DemandeStatus | null>(null);
   const fewAidesColumns = aidecolumns.filter(column =>
@@ -173,11 +176,9 @@ export function DemandeView({ currentRow, showContact = true, showAides = true, 
     setDecisionSheetType("Refus");
   }
 
+  // La categorie du demandeur est choisie dans la fenetre d'approbation
+  // (proposee selon le reste a vivre), plus besoin de la renseigner avant.
   const handleAcceptDemande = () => {
-    if (currentRow.categorieDemandeur == undefined) {
-      toast({ title: 'Echec', description: "Vous devez d'abord renseigner la catégorie du demandeur", variant: 'destructive' });
-      return;
-    }
     setDecisionSheetType("Approbation");
   }
 
@@ -191,12 +192,13 @@ export function DemandeView({ currentRow, showContact = true, showAides = true, 
   // sheet d'ajout se ferme, donc pas fiable seul pour le 2e tour.
   const lastApprovalDecisionIdRef = useRef<number | null>(null);
 
-  const handleSubmitDecision = async ({ type, motivation }: { type: DecisionType; motivation: string }) => {
+  const handleSubmitDecision = async ({ type, motivation, categorieDemandeur }: { type: DecisionType; motivation: string; categorieDemandeur?: categorieDemandeur }) => {
     const decision = await createDecision({
       demandeId: currentRow.id,
       type,
       motivation,
       acteurId: userId!,
+      ...(categorieDemandeur ? { categorieDemandeur } : {}),
     });
 
     if (type === "Approbation") {
@@ -381,8 +383,15 @@ export function DemandeView({ currentRow, showContact = true, showAides = true, 
       "Souhaitez-vous faire passer cette demande en \"En comité\" pour qu'elle soit examinée lors du prochain comité ?",
       async () => {
         // Le refus du controle avant comite est deja affiche par
-        // useDemandeService : on ferme simplement la confirmation.
-        await updateDemande(currentRow.id, { status: "en_commision" }).catch(() => {});
+        // useDemandeService : on ferme simplement la confirmation. Seule
+        // l'absence de visite peut etre levee, sur exception confirmee.
+        await updateDemande(currentRow.id, { status: "en_commision" }).catch((error) => {
+          if (estErreurVisiteRequise(error)) {
+            demanderException(() =>
+              updateDemande(currentRow.id, { status: "en_commision", exceptionVisiteComite: true })
+            );
+          }
+        });
       },
       { confirmText: "Confirmer", cancelBtnText: "Annuler" }
     );
@@ -461,6 +470,7 @@ export function DemandeView({ currentRow, showContact = true, showAides = true, 
       )}
       <DecisionSheet
         type={decisionSheetType}
+        demande={currentRow}
         onOpenChange={(open) => !open && setDecisionSheetType(null)}
         onSubmit={handleSubmitDecision}
       />
@@ -687,6 +697,7 @@ export function DemandeView({ currentRow, showContact = true, showAides = true, 
         </div>
       </div>
       {ConfirmDialogComponent}
+      {ExceptionVisiteDialog}
       <AidesDialogs showContactSearch={false} forContactId={currentRow.contact.id} forDemandeId={currentRow.id} showDemandeSearch={false} 
       onSuccess={handleAskAgainAide}
      />

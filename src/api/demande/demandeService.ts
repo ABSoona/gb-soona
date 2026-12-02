@@ -2,6 +2,7 @@ import { onError } from '@apollo/client/link/error';
 import { toast } from '@/hooks/use-toast';
 import { handleServerError } from '@/utils/handle-server-error';
 import { useMutation, useQuery } from '@apollo/client';
+import { estErreurVisiteRequise } from './demandeErrors';
 import { useState } from 'react';
 import {
   CREATE_DEMANDE,
@@ -146,6 +147,8 @@ export function useDemandeService(variables?: DemandeServiceParams): {
       toast({ title: 'Demande mise à jour.' });
       return true;
     } catch (err) {
+      // Pas de toast : l'appelant propose de confirmer l'exception.
+      if (estErreurVisiteRequise(err)) throw err;
       handleServerError(err);
       return false;
     } finally {

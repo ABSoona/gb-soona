@@ -179,7 +179,7 @@ export function useSidebarData(): SidebarData {
               icon: Squircle,
             },
             {
-              title: "Coordonnées de l'association",
+              title: 'Général',
               url: '/organization-settings',
               icon: Squircle,
             },
