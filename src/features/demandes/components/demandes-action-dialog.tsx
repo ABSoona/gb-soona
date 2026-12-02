@@ -28,6 +28,8 @@ import { Demande, demandeSchema, situationFamilleTypes, situationTypes } from '@
 import { handleServerError } from '@/utils/handle-server-error';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { ApolloError } from '@apollo/client';
+import { estErreurVisiteRequise } from '@/api/demande/demandeErrors';
+import { useExceptionVisiteComite } from './exception-visite-comite-dialog';
 import { useForm } from 'react-hook-form';
 import { z } from 'zod';
 import { useDemandes } from '../context/demandes-context';
@@ -208,6 +210,7 @@ export function DemandesActionDialog({ currentRow, open, onOpenChange,refetch }:
 
   const whereClause = isEdit ? {where:{id : {equals:currentRow.id}}}:{where:{id:{equals:0}}}
   const { createDemande, updateDemande,  isSubmitting } = useDemandeService();
+  const { demanderException, ExceptionVisiteDialog } = useExceptionVisiteComite();
   const { createDemandeSituationHistory } = useDemandeSituationHistoryService();
   const [isHistorizing, setIsHistorizing] = useState(false);
   const form = useForm<DemandeForm>({
@@ -272,7 +275,9 @@ export function DemandesActionDialog({ currentRow, open, onOpenChange,refetch }:
     return base + (nombreEnfants || 0);
   }, [situationFamiliale, nombreEnfants]);
 
-  const onSubmit = async (values: DemandeForm, historiser: boolean = false) => {
+  // exceptionVisite : relance apres confirmation du passage en comite sans
+  // visite (voir useExceptionVisiteComite).
+  const onSubmit = async (values: DemandeForm, historiser: boolean = false, exceptionVisite: boolean = false) => {
     console.log("erreur de validation: ");
     const demandePayload = {
       contact: { id: Number(values.contactId) }, // Utilisation du contact ID sélectionné
@@ -296,7 +301,8 @@ export function DemandesActionDialog({ currentRow, open, onOpenChange,refetch }:
       apl: Number(values.apl),
       categorieDemandeur: values.categorieDemandeur,
       proprietaire: !isEdit? {id : values.acteurId}:null,
-      telegramComiteeAction :isEdit ?currentRow.telegramComiteeAction:false
+      telegramComiteeAction :isEdit ?currentRow.telegramComiteeAction:false,
+      ...(exceptionVisite && { exceptionVisiteComite: true }),
 
     };
 
@@ -393,6 +399,12 @@ export function DemandesActionDialog({ currentRow, open, onOpenChange,refetch }:
       form.reset();
 
     } catch (error : any) {
+        // Seule l'absence de visite manque : on propose l'exception. La
+        // situation est deja historisee, la relance ne la refait pas.
+        if (estErreurVisiteRequise(error)) {
+          demanderException(() => onSubmit(values, false, true));
+          return;
+        }
         // Erreur GraphQL (ex. controle avant comite) deja affichee par
         // useDemandeService : on garde le volet ouvert pour completer.
         if (error instanceof ApolloError) return;
@@ -404,6 +416,7 @@ export function DemandesActionDialog({ currentRow, open, onOpenChange,refetch }:
 
   return (
     <>{AlertNode}
+    {ExceptionVisiteDialog}
     <Sheet
 
       open={open}

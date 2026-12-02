@@ -39,7 +39,8 @@ const situationFamSchema = z.union([
 const categorieSchema = z.union([
   z.literal('LourdementEndett'),
   z.literal('NCessiteux'),
-  z.literal('Pauvre')
+  z.literal('Pauvre'),
+  z.literal('Aucune')
 ]);
 const activityTypeSchema = z.union([
   z.literal('priseContactEchec'),

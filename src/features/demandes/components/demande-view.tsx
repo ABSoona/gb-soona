@@ -47,6 +47,8 @@ import { TelegramSheet } from './TelegramSheet'
 import { telegramPublish } from '@/api/telegram/telegramService'
 import { buildTelegramMessage, telegramSuggestion } from './telegram-utils'
 import { toast } from '@/hooks/use-toast'
+import { estErreurVisiteRequise } from '@/api/demande/demandeErrors'
+import { useExceptionVisiteComite } from './exception-visite-comite-dialog'
 
 
 interface Props {
@@ -84,6 +86,7 @@ export function DemandeView({ currentRow, showContact = true, showAides = true, 
   const { createDecision } = useDecisionService();
 
   const { openConfirmDialog, ConfirmDialogComponent } = useConfirmDialog()
+  const { demanderException, ExceptionVisiteDialog } = useExceptionVisiteComite()
   const pendingStatusUpdate = useRef(false);
   const nextStatusRef = useRef<DemandeStatus | null>(null);
   const fewAidesColumns = aidecolumns.filter(column =>
@@ -381,8 +384,15 @@ export function DemandeView({ currentRow, showContact = true, showAides = true, 
       "Souhaitez-vous faire passer cette demande en \"En comité\" pour qu'elle soit examinée lors du prochain comité ?",
       async () => {
         // Le refus du controle avant comite est deja affiche par
-        // useDemandeService : on ferme simplement la confirmation.
-        await updateDemande(currentRow.id, { status: "en_commision" }).catch(() => {});
+        // useDemandeService : on ferme simplement la confirmation. Seule
+        // l'absence de visite peut etre levee, sur exception confirmee.
+        await updateDemande(currentRow.id, { status: "en_commision" }).catch((error) => {
+          if (estErreurVisiteRequise(error)) {
+            demanderException(() =>
+              updateDemande(currentRow.id, { status: "en_commision", exceptionVisiteComite: true })
+            );
+          }
+        });
       },
       { confirmText: "Confirmer", cancelBtnText: "Annuler" }
     );
@@ -687,6 +697,7 @@ export function DemandeView({ currentRow, showContact = true, showAides = true, 
         </div>
       </div>
       {ConfirmDialogComponent}
+      {ExceptionVisiteDialog}
       <AidesDialogs showContactSearch={false} forContactId={currentRow.contact.id} forDemandeId={currentRow.id} showDemandeSearch={false} 
       onSuccess={handleAskAgainAide}
      />

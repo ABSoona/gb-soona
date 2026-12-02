@@ -46,6 +46,7 @@ export const categorieTypes =
     { label: 'Lourdement endetté', value: 'LourdementEndett' },
     { label: 'Nécessiteux', value: 'NCessiteux' },
     { label: 'Pauvre', value: 'Pauvre' },
+    { label: 'Aucune', value: 'Aucune' },
 
   ] as const
 
